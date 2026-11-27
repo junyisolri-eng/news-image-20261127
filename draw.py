@@ -1,140 +1,252 @@
 #!/usr/bin/env python3
-"""Draw the news-image-20261127 poster: one page summing up Friday 27 Nov 2026.
-Hand-written in this session. Output: 1024x1024 JPEG (saved as entry.png)."""
+"""Draw the news-image-20261127 poster: six world stories from Friday
+27 November 2026, laid out as a one-page newspaper front page.
+
+Run:  python3 draw.py            (writes entry.png next to this file)
+The picture is 1024 x 1024, uses only the DejaVu fonts shipped with
+the system, and is fully deterministic: no clocks, no randomness,
+no network. Every box is placed by hand so no two blocks overlap.
+"""
+
+import os
+
 from PIL import Image, ImageDraw, ImageFont
 
-W = H = 1024
-BG = (250, 247, 238)      # newsprint cream
-INK = (20, 20, 20)
-RED = (178, 34, 34)
-NAVY = (28, 48, 92)
-GREY = (90, 90, 90)
-RULE = (180, 175, 160)
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "entry.png")
 
-SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
-SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+WIDTH, HEIGHT = 1024, 1024
+MARGIN = 36
+CONTENT = WIDTH - 2 * MARGIN
+
+PAPER = (253, 250, 243)
+INK = (22, 22, 22)
+NAVY = (22, 36, 61)
+RED = (178, 34, 34)
+GOLD = (214, 178, 94)
+GREY = (96, 96, 96)
+CARD = (255, 255, 255)
+TEAL = (14, 110, 110)
+GREEN = (34, 120, 60)
+PURPLE = (96, 52, 130)
+
+SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
 
 def font(path, size):
     return ImageFont.truetype(path, size)
 
-def wrap(draw, text, fnt, width):
-    words, lines, cur = text.split(), [], ""
-    for w in words:
-        t = (cur + " " + w).strip()
-        if draw.textlength(t, font=fnt) <= width:
-            cur = t
-        else:
-            if cur:
-                lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
+
+def wrap(draw, text, fnt, max_width):
+    """Split text into lines that fit max_width, word by word."""
+    lines = []
+    for paragraph in text.split("\n"):
+        words = paragraph.split()
+        if not words:
+            lines.append("")
+            continue
+        current = words[0]
+        for word in words[1:]:
+            trial = current + " " + word
+            if draw.textlength(trial, font=fnt) <= max_width:
+                current = trial
+            else:
+                lines.append(current)
+                current = word
+        lines.append(current)
     return lines
 
-img = Image.new("RGB", (W, H), BG)
-d = ImageDraw.Draw(img)
 
-# ---- masthead ----
-d.rectangle([0, 0, W, 118], fill=NAVY)
-d.text((512, 26), "THE WORLD IN ONE PAGE", font=font(SERIF_B, 44), fill=(255, 255, 255), anchor="ma")
-d.text((512, 82), "FRIDAY  27  NOVEMBER  2026", font=font(SANS_B, 26), fill=(255, 214, 90), anchor="ma")
-d.line([24, 118, W - 24, 118], fill=RED, width=4)
+def draw_lines(draw, lines, fnt, x, y, fill, leading):
+    """Draw lines top to bottom, return the y just below the last line."""
+    for line in lines:
+        draw.text((x, y), line, font=fnt, fill=fill)
+        y += leading
+    return y
 
-def kicker_box(x, y, w, kick, head, body, art):
-    """One story block: kicker, headline, body text, small pictogram on the right."""
-    d.text((x, y), kick, font=font(SANS_B, 20), fill=RED)
-    lines = wrap(d, head, font(SERIF_B, 30), w - 130)
-    yy = y + 28
-    for ln in lines:
-        d.text((x, yy), ln, font=font(SERIF_B, 30), fill=INK)
-        yy += 36
-    blines = wrap(d, body, font(SANS, 21), w - 130)
-    for ln in blines:
-        d.text((x, yy), ln, font=font(SANS, 21), fill=(50, 50, 50))
-        yy += 27
-    art(x + w - 118, y + 30)
-    return yy
 
-def art_bat(x, y):
-    # cricket bat and ball
-    d.rectangle([x + 38, y + 8, x + 72, y + 92], outline=INK, width=4)
-    d.rectangle([x + 48, y + 92, x + 62, y + 118], fill=INK)
-    d.ellipse([x + 82, y + 14, x + 106, y + 38], fill=RED, outline=INK, width=2)
-    d.text((x + 55, y + 122), "77/1", font=font(SANS_B, 20), fill=RED, anchor="ma")
+def centred(draw, text, fnt, y, fill):
+    w = draw.textlength(text, font=fnt)
+    draw.text(((WIDTH - w) / 2, y), text, font=fnt, fill=fill)
+    return y + fnt.size
 
-def art_flame(x, y):
-    # LNG storage tank
-    d.rounded_rectangle([x + 20, y + 6, x + 90, y + 100], radius=12, outline=INK, width=4)
-    d.text((x + 55, y + 34), "LNG", font=font(SANS_B, 26), fill=NAVY, anchor="ma")
-    d.line([x + 20, y + 72, x + 90, y + 72], fill=INK, width=3)
-    d.text((x + 55, y + 122), "20%", font=font(SANS_B, 20), fill=RED, anchor="ma")
 
-def art_chart(x, y):
-    d.rectangle([x, y + 60, x + 110, y + 64], fill=GREY)
-    for i, h in enumerate([18, 30, 44, 62]):
-        d.rectangle([x + 8 + i * 26, y + 60 - h, x + 28 + i * 26, y + 60], fill=RED if i == 3 else NAVY)
-    d.text((x + 55, y + 70), "2.9%", font=font(SANS_B, 22), fill=RED, anchor="ma")
+def card(draw, box, accent, kicker, headline, body):
+    """One story card: coloured top bar, kicker, headline, body text."""
+    x0, y0, x1, y1 = box
+    draw.rectangle([x0, y0, x1, y1], fill=CARD, outline=INK, width=2)
+    draw.rectangle([x0, y0, x1, y0 + 7], fill=accent)
+    pad = 16
+    inner = x1 - x0 - 2 * pad
+    y = y0 + 18
+    y = draw_lines(draw, [kicker], font(SANS_BOLD, 15), x0 + pad, y, accent, 19)
+    y += 4
+    head_lines = wrap(draw, headline, font(SANS_BOLD, 23), inner)
+    y = draw_lines(draw, head_lines[:2], font(SANS_BOLD, 23), x0 + pad, y, INK, 28)
+    y += 5
+    body_lines = wrap(draw, body, font(SANS, 16), inner)
+    draw_lines(draw, body_lines[:4], font(SANS, 16), x0 + pad, y, INK, 21)
 
-def art_shield(x, y):
-    d.polygon([(x + 55, y + 2), (x + 100, y + 18), (x + 100, y + 62), (x + 55, y + 112),
-               (x + 10, y + 62), (x + 10, y + 18)], outline=NAVY, width=4)
-    d.text((x + 55, y + 34), "\u00a5", font=font(SANS_B, 52), fill=NAVY, anchor="ma")
-    d.text((x + 55, y + 118), "56.3T", font=font(SANS_B, 18), fill=RED, anchor="ma")
 
-def art_stars(x, y):
-    import math
-    cx, cy, r = x + 55, y + 52, 38
-    for k in range(12):
-        a = math.radians(k * 30 - 90)
-        sx, sy = cx + r * math.cos(a), cy + r * math.sin(a)
-        d.ellipse([sx - 5, sy - 5, sx + 5, sy + 5], fill=(255, 204, 0), outline=NAVY)
-    d.text((cx, cy - 13), "EU", font=font(SANS_B, 24), fill=NAVY, anchor="ma")
-    d.text((cx, cy + 13), "27", font=font(SANS_B, 24), fill=NAVY, anchor="ma")
+def main():
+    img = Image.new("RGB", (WIDTH, HEIGHT), PAPER)
+    draw = ImageDraw.Draw(img)
 
-def art_bolt(x, y):
-    d.polygon([(x + 66, y + 2), (x + 34, y + 62), (x + 54, y + 62), (x + 44, y + 118),
-               (x + 80, y + 48), (x + 58, y + 48)], fill=(255, 204, 0), outline=INK)
-    d.text((x + 55, y + 122), "900k", font=font(SANS_B, 20), fill=RED, anchor="ma")
+    # Outer frame.
+    draw.rectangle([14, 14, WIDTH - 15, HEIGHT - 15], outline=NAVY, width=3)
 
-# ---- lead story: Thanksgiving storm toll (full width) ----
-y = 140
-d.text((24, y), "U.S. EAST COAST", font=font(SANS_B, 20), fill=RED)
-lead_lines = wrap(d, "Thanksgiving storm leaves 900,000 in the dark", font(SERIF_B, 38), 770)
-yy = y + 28
-for ln in lead_lines:
-    d.text((24, yy), ln, font=font(SERIF_B, 38), fill=INK)
-    yy += 44
-d.text((24, 250), "Nor'easter knocks out power in Pennsylvania, Maryland and Virginia;", font=font(SANS, 23), fill=(50, 50, 50))
-d.text((24, 280), "about 400 flights cancelled, 2,000 more delayed.", font=font(SANS, 23), fill=(50, 50, 50))
-art_bolt(880, 150)
-d.line([24, 316, 1000, 316], fill=RULE, width=2)
+    # Masthead.
+    y = 34
+    y = centred(draw, "THE WORLD IN ONE PAGE", font(SERIF, 52), y, NAVY)
+    y += 2
+    y = centred(
+        draw,
+        "FRIDAY 27 NOVEMBER 2026  ·  SIX STORIES",
+        font(SANS_BOLD, 21),
+        y,
+        RED,
+    )
+    y += 12
+    draw.rectangle([MARGIN, y, WIDTH - MARGIN, y + 4], fill=RED)
+    y += 16
 
-# ---- middle grid: 2 columns x 2 rows ----
-# row 1: Christchurch cricket | Australia LNG law
-y = 336
-d.line([512, 336, 512, 780], fill=RULE, width=2)
-kicker_box(24, y, 470, "CHRISTCHURCH", "New Zealand 77 for 1 at lunch in Christchurch", "Latham 42 not out; Conway falls to debutant Brar on the last ball before lunch.", art_bat)
-kicker_box(536, y, 464, "CANBERRA", "Australia locks in gas for home use", "Parliament passes a law forcing LNG exporters to reserve up to 20% of output for the domestic market from 2028.", art_flame)
-d.line([24, 560, 1000, 560], fill=RULE, width=2)
-# row 2: Tokyo inflation | Japan defence plan
-y = 580
-kicker_box(24, y, 470, "TOKYO", "Tokyo prices rise 2.9%, fastest in 16 months", "Core CPI quickens in November, bolstering the case for a Bank of Japan rise in December.", art_chart)
-kicker_box(536, y, 464, "TOKYO", "Japan eyes \u00a556.3 trillion defence plan", "Asahi reports a $353bn five-year plan from FY2027, below defence chiefs' hopes.", art_shield)
-d.line([24, 800, 1000, 800], fill=RULE, width=2)
+    # Lead story: the Thanksgiving nor'easter, full width, navy panel.
+    lead_top = y
+    lead_bottom = y + 176
+    draw.rectangle(
+        [MARGIN, lead_top, WIDTH - MARGIN, lead_bottom], fill=NAVY
+    )
+    lx = MARGIN + 24
+    lw = WIDTH - 2 * MARGIN - 48
+    ly = lead_top + 16
+    ly = draw_lines(
+        draw,
+        ["UNITED STATES  —  THANKSGIVING STORM"],
+        font(SANS_BOLD, 16),
+        lx,
+        ly,
+        GOLD,
+        20,
+    )
+    ly += 6
+    head = wrap(
+        draw,
+        "Nor'easter leaves 900,000 homes in the dark",
+        font(SERIF, 34),
+        lw,
+    )
+    ly = draw_lines(
+        draw, head[:2], font(SERIF, 34), lx, ly, (255, 255, 255), 40
+    )
+    ly += 6
+    body = (
+        "A powerful coastal storm battered the US East Coast on "
+        "Thanksgiving, toppling trees and power lines in Pennsylvania, "
+        "Maryland and Virginia. About 400 flights were cancelled and "
+        "more than 2,000 delayed, and the Macy's parade was postponed "
+        "for the first time in its 100-year history."
+    )
+    draw_lines(
+        draw,
+        wrap(draw, body, font(SANS, 18), lw)[:3],
+        font(SANS, 18),
+        lx,
+        ly,
+        (232, 232, 232),
+        23,
+    )
 
-# ---- bottom strip: EU budget summit ----
-y = 820
-d.text((24, y), "BRUSSELS", font=font(SANS_B, 20), fill=RED)
-d.text((24, y + 28), "EU budget summit ends with no deal", font=font(SERIF_B, 32), fill=INK)
-d.text((24, y + 74), "Leaders call off the planned second day of talks on the 2028\u201334 budget;", font=font(SANS, 22), fill=(50, 50, 50))
-d.text((24, y + 102), "next attempt at the December 17\u201318 summit; Macron wants a deal by Dec 31.", font=font(SANS, 22), fill=(50, 50, 50))
-art_stars(900, y + 6)
+    # Two-column grid for the next four stories.
+    gap = 16
+    col_w = (CONTENT - gap) // 2
+    left = MARGIN
+    right = MARGIN + col_w + gap
+    row1 = lead_bottom + 16
+    row_h = 196
+    row2 = row1 + row_h + 16
 
-# ---- footer ----
-d.line([24, 952, 1000, 952], fill=RULE, width=2)
-d.text((512, 964), "Six stories, all from Friday 27 November 2026  \u00b7  Sources: Reuters, Nikkei, CNA, Kyodo, Straits Times, Business Times", font=font(SANS, 16), fill=GREY, anchor="ma")
+    card(
+        draw,
+        (left, row1, left + col_w, row1 + row_h),
+        TEAL,
+        "CHRISTCHURCH  ·  CRICKET",
+        "New Zealand 77 for 1 at lunch in 2nd Test",
+        "Tom Latham was 42 not out on day one against India at Hagley "
+        "Oval after India won the toss and chose to field. Devon Conway "
+        "fell for 31 to debutant Gurnoor Brar on the last ball before lunch.",
+    )
+    card(
+        draw,
+        (right, row1, right + col_w, row1 + row_h),
+        GREEN,
+        "CANBERRA  ·  ENERGY",
+        "Australia locks in gas for home use",
+        "Parliament passed Labor's gas reservation scheme, forcing LNG "
+        "exporters to set aside up to 20% of output for the domestic "
+        "market from 2028. East-coast projects run by Origin, Shell and "
+        "Santos are affected.",
+    )
+    card(
+        draw,
+        (left, row2, left + col_w, row2 + row_h),
+        RED,
+        "TOKYO  ·  ECONOMY",
+        "Tokyo prices rise 2.9%, fastest in 16 months",
+        "Core consumer prices in the capital rose 2.9% in November from a "
+        "year earlier, above the Bank of Japan's 2% target for a third "
+        "straight month and firming the case for a December rate rise.",
+    )
+    card(
+        draw,
+        (right, row2, right + col_w, row2 + row_h),
+        PURPLE,
+        "TOKYO  ·  DEFENCE",
+        "Japan eyes ¥56.3 trillion defence plan",
+        "Asahi reports the government is considering ¥56.3 trillion "
+        "($353bn) of defence spending over five years from fiscal 2027 — "
+        "more than the current ¥43 trillion plan, but below what defence "
+        "chiefs sought.",
+    )
 
-img.save("/home/hatch/workspace/makefun/news-image-entry-20261127/entry.png", "JPEG", quality=88)
-print("saved")
+    # Last story: the EU budget summit, full width.
+    eu_top = row2 + row_h + 16
+    eu_bottom = eu_top + 148
+    card(
+        draw,
+        (MARGIN, eu_top, WIDTH - MARGIN, eu_bottom),
+        NAVY,
+        "BRUSSELS  ·  EUROPE",
+        "EU budget summit ends with no deal",
+        "Leaders called off the planned second day of talks on the "
+        "2028–34 budget after more than 12 hours of argument over its "
+        "size and a $49bn loan for Ukraine. The next attempt comes at the "
+        "December 17–18 summit; Macron wants a deal by December 31.",
+    )
+
+    # Footer.
+    fy = eu_bottom + 14
+    draw.rectangle([MARGIN, fy, WIDTH - MARGIN, fy + 2], fill=NAVY)
+    fy += 10
+    fy = centred(
+        draw,
+        "All six stories were first reported on Friday 27 November 2026.",
+        font(SANS, 15),
+        fy,
+        GREY,
+    )
+    centred(
+        draw,
+        "Sources: Reuters  ·  AP  ·  The Times  ·  SCMP  ·  Asahi Shimbun  ·  Nikkei  ·  Straits Times",
+        font(SANS, 14),
+        fy + 2,
+        GREY,
+    )
+
+    img.save(OUT, format="PNG", optimize=True)
+    print("wrote", OUT)
+
+
+if __name__ == "__main__":
+    main()
